@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zahnputz-Fee</title>
+<meta name="claude:search" content="Prototyp einer Zahnputz-App für Kinder: Eine runde Fee führt mit Stimme und Glitzerklang durch zwei Minuten Zähneputzen. Ein Gebiss von oben zeigt, welche Fläche gerade dran ist, vier Schneeflocken zeigen die Restzeit, am Ende gibt es einen Stern im Wochenkalender. Startbildschirm morgens mit Sonnenaufgang über Schneehügeln, abends mit funkelnden Sternen und Mondsichel; Pastell-Winterfarben. Ähnlich einem Zahnputz-Timer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:17px/1.4 "Baloo 2",system-ui,sans-serif;overflow-x:clip;min-height:100vh;min-height:100dvh;
+  --bg:#e4f3fb;--bg2:#f4ecfb;--ink:#1f3a5f;--soft:#6c7fa0;--tooth:#ffffff;--gum:#f7c9d6;--glow:#8fd3ff;--glow2:#c7a6ff;--ring:#cfe2f0;--btn:#7c6cf0;--btnink:#fff;--card:rgba(255,255,255,.7);
+  background:linear-gradient(180deg,var(--bg),var(--bg2));color:var(--ink);transition:background .6s}
+body.night{--bg:#0d1a3d;--bg2:#1c1747;--ink:#eef3ff;--soft:#a9b6da;--tooth:#e9eefc;--gum:#7a5d8f;--glow:#8fd3ff;--glow2:#d4f0ff;--ring:#2c3768;--btn:#ffd76a;--btnink:#1c1747;--card:rgba(255,255,255,.08)}
+body.night::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+  radial-gradient(1.5px 1.5px at 12% 18%,#fff9,transparent),radial-gradient(1.5px 1.5px at 78% 12%,#fff9,transparent),
+  radial-gradient(1px 1px at 40% 8%,#fff8,transparent),radial-gradient(1.5px 1.5px at 88% 40%,#fff7,transparent),
+  radial-gradient(1px 1px at 22% 55%,#fff6,transparent),radial-gradient(1.5px 1.5px at 65% 70%,#fff6,transparent),
+  radial-gradient(1px 1px at 8% 85%,#fff7,transparent),radial-gradient(1.5px 1.5px at 92% 88%,#fff6,transparent)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--glow2);outline-offset:3px}
+.screen{display:none;min-height:100vh;min-height:100dvh;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;gap:18px;position:relative}
+.screen.on{display:flex}
+h1{font-size:34px;line-height:1.05;margin:0;text-align:center;font-weight:700}
+.sub{color:var(--soft);margin:0;text-align:center}
+.big{width:168px;height:168px;border-radius:50%;border:0;background:var(--btn);color:var(--btnink);box-shadow:0 10px 30px rgba(124,108,240,.35),inset 0 -6px 0 rgba(0,0,0,.12);display:grid;place-items:center}
+.big svg{width:72px;height:72px;margin-left:10px}
+.pill{border:0;border-radius:999px;padding:12px 26px;min-height:52px;background:var(--btn);color:var(--btnink);font-weight:700;font-size:20px}
+.pill.ghost{background:var(--card);color:var(--ink);font-weight:500;font-size:17px}
+.gear{position:absolute;top:14px;right:14px;width:52px;height:52px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.gear svg{width:26px;height:26px;opacity:.7}
+.gear .hold{position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--btn) calc(var(--h,0)*1turn),transparent 0);-webkit-mask:radial-gradient(circle,transparent 21px,#000 22px);mask:radial-gradient(circle,transparent 21px,#000 22px)}
+.fee{width:150px;height:170px}
+.fee svg{width:100%;height:100%;overflow:visible}
+.feename{font-weight:700;font-size:22px;margin-top:-8px}
+/* putzen */
+.flakes{display:flex;gap:min(3vw,16px)}
+.flake{--s:min(20vw,88px);flex:none;width:var(--s);height:var(--s);border-radius:50%;background:conic-gradient(var(--glow) calc(var(--p,0)*1turn),var(--ring) 0);display:grid;place-items:center;transition:transform .3s}
+.flake.now{transform:scale(1.12)}
+.flake span{width:calc(var(--s)*.8);height:calc(var(--s)*.8);border-radius:50%;background:var(--bg);display:grid;place-items:center}
+.flake svg{width:calc(var(--s)*.5);height:calc(var(--s)*.5);stroke:var(--ink);opacity:.35;stroke-width:1.2}
+.flake.full svg{opacity:1;stroke:var(--btn)}
+body.night .flake.full svg{stroke:var(--glow)}
+.flake.full span{background:color-mix(in srgb,var(--glow) 25%,var(--bg))}
+.stage{position:relative;width:min(80vw,420px);aspect-ratio:300/310}
+.stage>svg{width:100%;height:100%}
+.stage .fee{position:absolute;width:24%;height:auto;aspect-ratio:150/170;right:-12%;top:36%}
+.band{fill:var(--gum);opacity:.5;transition:fill .3s,opacity .3s}
+.tooth{fill:var(--tooth);stroke:var(--ring);stroke-width:1.5;transition:fill .3s}
+.edge{fill:none;stroke:var(--glow);stroke-width:9;stroke-linecap:round;opacity:0;transition:opacity .3s}
+.jaw.kau .tooth{fill:var(--glow2)}
+.jaw.kau .band{fill:var(--glow);opacity:.9}
+.jaw.aus .edge.o,.jaw.in .edge.i{opacity:1;filter:url(#blur)}
+.jaw.frei .band{fill:var(--glow);opacity:.6}
+.jaw.off{opacity:.45}
+.ctrl{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.pause{width:96px;height:96px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.pause svg{width:40px;height:40px;fill:var(--ink)}
+.overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:20px;background:color-mix(in srgb,var(--bg) 88%,transparent);z-index:5;padding:16px}
+.overlay.on{display:flex}
+.count{font-size:140px;font-weight:700;line-height:1;color:var(--btn)}
+body.night .count{color:var(--glow)}
+.count.pop{animation:pop .5s}
+@keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+/* ende */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:min(94vw,440px);background:var(--card);border-radius:22px;padding:12px}
+.day{display:grid;gap:4px;justify-items:center;font-size:14px;color:var(--soft)}
+.day.today{color:var(--ink);font-weight:700}
+.slot{width:36px;height:36px;border-radius:50%;background:var(--ring);display:grid;place-items:center}
+.slot svg{width:24px;height:24px}
+.slot .st{fill:#ffcf4a}
+.slot .em{fill:none;stroke:var(--soft);stroke-width:1.5;opacity:.5}
+.flystar{position:fixed;width:60px;height:60px;z-index:9;pointer-events:none;transition:transform 1.1s cubic-bezier(.5,-0.3,.4,1),width 1.1s,height 1.1s}
+.snow{position:fixed;top:-20px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 6px #bfe6ff;pointer-events:none;animation:fall linear forwards;z-index:4}
+@keyframes fall{to{transform:translateY(110vh) translateX(var(--dx))}}
+.spin{animation:spin 1.2s ease-in-out}
+@keyframes spin{50%{transform:rotate(180deg) scale(1.15)}to{transform:rotate(360deg)}}
+/* eltern */
+.panel{width:min(94vw,460px);background:var(--card);border-radius:22px;padding:20px;display:grid;gap:16px;backdrop-filter:blur(6px)}
+.panel h2{margin:0;font-size:26px}
+.row{display:grid;gap:6px}
+.row label,.row .lb{font-weight:700}
+.row input[type=text],select{font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:2px solid var(--ring);background:var(--bg);color:var(--ink);min-height:48px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1 1 140px;min-height:48px;border-radius:12px;border:2px solid var(--ring);background:var(--bg);padding:6px 10px}
+.seg button[aria-pressed=true]{border-color:var(--btn);background:var(--btn);color:var(--btnink);font-weight:700}
+.hours{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.note{font-size:14px;color:var(--soft);margin:0}
+.danger{background:transparent;border:2px solid #e07a8a;color:#c44d62;border-radius:12px;min-height:48px}
+body.night .danger{color:#ffb3c0;border-color:#ffb3c0}
+/* Startbildschirm: Sonnenaufgang (hell) / Funkelsterne (dunkel) */
+.sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#sStart>*:not(.sky){position:relative;z-index:1}
+#sStart>.gear{position:absolute}
+.sky>svg{position:absolute;left:0;bottom:0;width:100%;height:30%}
+.sky .day,.sky .moon,#twinkles{transition:opacity .6s}
+.sky .moon,#twinkles{opacity:0}
+body.night .sky .day{opacity:0}
+body.night .sky .moon,body.night #twinkles{opacity:1}
+.sun{transform-box:view-box;transform-origin:50% 100%;animation:rise 3.5s ease-out both}
+.rays{transform-box:fill-box;transform-origin:center;animation:turn 90s linear infinite}
+@keyframes rise{from{transform:translateY(38%)}to{transform:none}}
+@keyframes turn{to{transform:rotate(360deg)}}
+.hill{transition:fill .6s}
+.h1{fill:#ffffff}.h2{fill:#d9ecfa}
+body.night .h1{fill:#26306a}body.night .h2{fill:#1a2257}
+.moon{position:absolute;top:9%;left:9%;width:54px;height:54px;border-radius:50%;box-shadow:-12px 6px 0 0 #fff3c4;transform:rotate(-20deg)}
+.tw{position:absolute;width:var(--z);height:var(--z);fill:var(--c);animation:twinkle var(--d) ease-in-out var(--w) infinite}
+@keyframes twinkle{0%,100%{transform:scale(.55);opacity:.35}50%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <symbol id="flk" viewBox="0 0 32 32"><g fill="none" stroke-width="2.6" stroke-linecap="round"><path d="M16 3v26M4.7 9.5l22.6 13M4.7 22.5l22.6-13"/><path d="M12 5l4 4 4-4M12 27l4-4 4 4M4 14l5 2-1 5M28 14l-5 2 1 5M4 18l5-2M28 18l-5-2"/></g></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></symbol>
+    <symbol id="fee" viewBox="0 0 150 170">
+      <ellipse cx="40" cy="92" rx="34" ry="40" fill="#cdb8ff" opacity=".75" transform="rotate(-18 40 92)"/>
+      <ellipse cx="110" cy="92" rx="34" ry="40" fill="#cdb8ff" opacity=".75" transform="rotate(18 110 92)"/>
+      <ellipse cx="44" cy="128" rx="18" ry="22" fill="#b9e4ff" opacity=".7" transform="rotate(-30 44 128)"/>
+      <ellipse cx="106" cy="128" rx="18" ry="22" fill="#b9e4ff" opacity=".7" transform="rotate(30 106 128)"/>
+      <path d="M75 92c-22 0-36 40-36 64h72c0-24-14-64-36-64z" fill="#8fd3ff"/>
+      <path d="M48 140h54l9 16H39z" fill="#bfe6ff"/>
+      <circle cx="75" cy="64" r="36" fill="#ffe4d6"/>
+      <path d="M39 62c0-26 18-38 36-38s36 12 36 38c-6-12-20-18-36-18S45 50 39 62z" fill="#f6e7b0"/>
+      <circle cx="75" cy="22" r="11" fill="#f6e7b0"/>
+      <circle cx="62" cy="66" r="6.5" fill="#2b2f4a"/><circle cx="88" cy="66" r="6.5" fill="#2b2f4a"/>
+      <circle cx="64.5" cy="63.5" r="2.2" fill="#fff"/><circle cx="90.5" cy="63.5" r="2.2" fill="#fff"/>
+      <circle cx="54" cy="78" r="5" fill="#ffb3c4" opacity=".8"/><circle cx="96" cy="78" r="5" fill="#ffb3c4" opacity=".8"/>
+      <path d="M68 80q7 7 14 0" fill="none" stroke="#2b2f4a" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M112 118l18-34" stroke="#c9d3e6" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M131 70l3 6.5 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1z" fill="#ffd76a"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- Start -->
+<section class="screen on" id="sStart">
+  <div class="sky" aria-hidden="true">
+    <div class="moon"></div>
+    <div id="twinkles"></div>
+    <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice">
+      <defs><radialGradient id="dawn" cx="50%" cy="100%" r="70%"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".9"/><stop offset=".55" stop-color="#ffc6d9" stop-opacity=".45"/><stop offset="1" stop-color="#ffc6d9" stop-opacity="0"/></radialGradient></defs>
+      <g class="day">
+        <rect width="400" height="200" fill="url(#dawn)"/>
+        <g class="sun">
+          <g class="rays" stroke="#ffd27a" stroke-width="5" stroke-linecap="round" opacity=".7">
+            <path d="M200 82v-18M200 198v18M142 140h-18M258 140h18M159 99l-13-13M241 99l13-13M159 181l-13 13M241 181l13 13"/>
+          </g>
+          <circle cx="200" cy="140" r="38" fill="#ffe08a"/>
+          <circle cx="200" cy="140" r="29" fill="#ffd25e"/>
+        </g>
+      </g>
+      <path class="hill h2" d="M0 150 Q90 105 190 140 T400 128 V200 H0Z"/>
+      <path class="hill h1" d="M0 175 Q110 140 230 168 T400 160 V200 H0Z"/>
+    </svg>
+  </div>
+  <button class="gear" id="gear" aria-label="Eltern-Bereich, 3 Sekunden gedrückt halten"><span class="hold"></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+  <div class="fee" id="feeStart"><svg><use href="#fee"/></svg></div>
+  <div class="feename" id="nameStart">Flocke</div>
+  <button class="big" id="go" aria-label="Zähneputzen starten"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg></button>
+  <p class="sub" id="hint">Prototyp</p>
+</section>
+
+<!-- Putzen -->
+<section class="screen" id="sRun">
+  <div class="flakes" id="flakes"></div>
+  <div class="stage">
+    <svg viewBox="0 0 300 310" id="mouth" aria-label="Gebiss"></svg>
+    <div class="fee" id="feeRun"><svg><use href="#fee"/></svg></div>
+  </div>
+  <div class="ctrl"><button class="pause" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.5"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.5"/></svg></button></div>
+</section>
+
+<!-- Ende -->
+<section class="screen" id="sEnd">
+  <div class="fee" id="feeEnd"><svg><use href="#fee"/></svg></div>
+  <h1>Super gemacht!</h1>
+  <div class="week" id="week"></div>
+  <button class="pill" id="done">Fertig</button>
+</section>
+
+<!-- Eltern -->
+<section class="screen" id="sParent">
+  <div class="panel">
+    <h2>Eltern-Bereich</h2>
+    <div class="row"><label for="pName">Name der Fee</label><input type="text" id="pName" maxlength="20" autocomplete="off"></div>
+    <div class="row"><label for="pVoice">Stimme</label><select id="pVoice"></select>
+      <p class="note">Fehlt eine Aufnahme, spricht die Handy-Sprachausgabe.</p></div>
+    <div class="row"><span class="lb">Letzte 30 Sekunden</span>
+      <div class="seg" id="pFree"><button data-v="nach" aria-pressed="true">Nachputzen</button><button data-v="frei" aria-pressed="false">Kind putzt frei</button></div></div>
+    <div class="row"><span class="lb">Farbwelt nach Uhrzeit</span>
+      <div class="hours"><label class="row">Dunkel ab<select id="pDark"></select></label><label class="row">Hell ab<select id="pLight"></select></label></div>
+      <p class="note">Die Uhrzeit entscheidet auch, ob der Stern als morgens oder abends zählt.</p></div>
+    <div class="row"><span class="lb">Schnelltest</span>
+      <div class="seg" id="pFast"><button data-v="0" aria-pressed="true">Normal (2 Min.)</button><button data-v="1" aria-pressed="false">10× schneller</button></div>
+      <p class="note">Nur zum Ausprobieren des Ablaufs.</p></div>
+    <button class="danger" id="pReset">Sterne-Kalender leeren</button>
+    <button class="pill" id="pClose">Fertig</button>
+  </div>
+</section>
+
+<!-- Overlays -->
+<div class="overlay" id="oCount"><div class="count" id="countNum">3</div><p class="sub">Bei „Los!“ die Zahnbürste einschalten</p></div>
+<div class="overlay" id="oPause"><h1>Pause</h1><button class="pill" id="resume">Weiter</button><button class="pill ghost" id="stop">Beenden</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const SEGS=[
+  {zone:'kau',jaw:'lo',say:['schrubben']},
+  {zone:'kau',jaw:'up',say:[]},
+  {zone:'aus',jaw:'lo',say:['zaehne-zeigen']},
+  {zone:'aus',jaw:'up',say:[]},
+  {zone:'in',jaw:'lo',say:['innen']},
+  {zone:'in',jaw:'up',say:[]},
+  {zone:'frei',jaw:'all',say:null}
+];
+const START=[0,15,30,45,60,75,90], TOTAL=120;
+/* Ansagen: Datei voices/<stimme>/<nr>-<id>.mp3; fehlt sie, spricht die Handy-Sprachausgabe den Text */
+const LINES={
+  'countdown':['01','Drei, zwei, eins, los!'],
+  'schrubben':['02','Schrubben!'],'zaehne-zeigen':['03','Zähne zeigen!'],'innen':['04','Innen!'],
+  'nachputzen':['05','Jetzt wird nachgeputzt.'],'frei-putzen':['06','Jetzt darfst du frei putzen.'],
+  'super':['07','Super gemacht!']};
+/* Stimmen: pro Stimme ein Ordner unter voices/ */
+const VOICES=[{id:'papa',name:'Papa'},{id:'mama',name:'Mama'},{id:'jana',name:'Jana'},{id:'opa',name:'Opa'},{id:'doris',name:'Doris'},{id:'fee',name:'Fee (Handy-Stimme)'}];
+
+/* ---------- Einstellungen und Speicher ---------- */
+const store={get(k,d){try{const v=localStorage.getItem('zp.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('zp.'+k,JSON.stringify(v))}catch(e){}}};
+const cfg=Object.assign({name:'Flocke',free:'nach',dark:16,light:4,fast:0,voice:'papa'},store.get('cfg',{}));
+const saveCfg=()=>store.set('cfg',cfg);
+
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const isNight=(h=new Date().getHours())=>cfg.dark>cfg.light?(h>=cfg.dark||h<cfg.light):(h>=cfg.dark&&h<cfg.light);
+const applyTheme=()=>document.body.classList.toggle('night',isNight());
+const applyName=()=>{$('#nameStart').textContent=cfg.name||'Fee'};
+
+/* ---------- Funkelsterne (nur Startbildschirm, abends) ---------- */
+$('#twinkles').innerHTML=[[8,26,14],[18,12,10],[30,30,8],[44,7,12],[58,22,9],[70,9,14],[83,18,10],[92,32,12],[14,44,8],[86,48,9],[36,52,7],[64,40,8],[50,60,6],[24,64,8],[76,62,7]]
+  .map(([x,y,z],i)=>`<svg class="tw" viewBox="0 0 24 24" style="left:${x}%;top:${y}%;--z:${z+8}px;--c:${i%3?'#fff8e1':'#ffe07a'};--d:${2.4+i%4*.7}s;--w:${(i*.53)%3}s"><path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z"/></svg>`).join('');
+
+/* ---------- Gebiss zeichnen ---------- */
+function jaw(id,cy,dir){
+  // dir -1 = Oberkiefer (Bogen nach oben), 1 = Unterkiefer
+  const sw=dir<0?1:0, sw2=1-sw;
+  const outer=`M40 ${cy} A110 100 0 0 ${sw} 260 ${cy}`, inner=`M80 ${cy} A70 62 0 0 ${sw} 220 ${cy}`;
+  const band=`M40 ${cy} A110 100 0 0 ${sw} 260 ${cy} L220 ${cy} A70 62 0 0 ${sw2} 80 ${cy} Z`;
+  let teeth='';
+  for(let i=0;i<10;i++){
+    const t=Math.PI*(i+.5)/10, x=150-90*Math.cos(t), y=cy+dir*81*Math.sin(t);
+    const rot=(Math.atan2(dir*81*Math.cos(t),90*Math.sin(t))*180/Math.PI);
+    const big=(i===4||i===5)?1.15:1;
+    teeth+=`<rect class="tooth" x="${x-12*big}" y="${y-15}" width="${24*big}" height="30" rx="10" transform="rotate(${rot} ${x} ${y})"/>`;
+  }
+  return `<g class="jaw" id="${id}"><path class="band" d="${band}"/>${teeth}<path class="edge o" d="${outer}"/><path class="edge i" d="${inner}"/></g>`;
+}
+$('#mouth').innerHTML=jaw('jUp',140,-1)+jaw('jLo',170,1);
+$('#flakes').innerHTML=[0,1,2,3].map(i=>`<div class="flake" id="f${i}"><span><svg><use href="#flk"/></svg></span></div>`).join('');
+
+/* ---------- Ton ---------- */
+let ac=null, voice=null;
+function initAudio(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended')ac.resume()}catch(e){}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  pickVoice();
+}
+function pickVoice(){
+  try{const vs=speechSynthesis.getVoices(); voice=vs.find(v=>/^de/i.test(v.lang)&&/female|frau|anna|petra|helena/i.test(v.name))||vs.find(v=>/^de/i.test(v.lang))||null}catch(e){}
+}
+if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=pickVoice;
+function glitter(){
+  if(!ac)return; const t0=ac.currentTime;
+  [1318,1568,1760,2093,2349,2637,3136].forEach((f,i)=>{
+    const o=ac.createOscillator(),g=ac.createGain(); o.type='sine'; o.frequency.value=f;
+    const t=t0+i*0.06; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.18,t+.01); g.gain.exponentialRampToValueAtTime(.001,t+.45);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.5);
+  });
+}
+const clips={}; let queue=[], current=null;
+function clip(id){ const v=VOICES.some(x=>x.id===cfg.voice)?cfg.voice:VOICES[0].id, k=v+'/'+id;
+  if(!(k in clips)){ const a=new Audio(`voices/${v}/${LINES[id][0]}-${id}.mp3`); a.preload='auto'; a.dataset.bad='';
+    a.addEventListener('error',()=>{a.dataset.bad='1'}); clips[k]=a }
+  return clips[k] }
+function preload(){ Object.keys(LINES).forEach(clip) }
+function tts(text,done){
+  if(!('speechSynthesis' in window)){done();return}
+  const u=new SpeechSynthesisUtterance(text); u.lang='de-DE'; if(voice)u.voice=voice; u.pitch=1.4; u.rate=.95;
+  u.onend=u.onerror=done; speechSynthesis.speak(u) }
+function next(){
+  if(!queue.length){current=null;return}
+  const id=queue.shift(), a=clip(id), fallback=()=>{current=null; tts(LINES[id][1],next)};
+  if(a.dataset.bad){fallback();return}
+  current=a; a.currentTime=0; a.onended=next; a.onerror=fallback;
+  const p=a.play(); if(p&&p.catch)p.catch(fallback) }
+function say(ids,delay=0){ if(!ids)return; setTimeout(()=>{ queue.push(...ids); if(!current&&!(window.speechSynthesis&&speechSynthesis.speaking))next() },delay) }
+const hush=()=>{queue=[]; try{current&&current.pause()}catch(e){} current=null; try{speechSynthesis.cancel()}catch(e){}};
+
+/* ---------- Bildschirm wach halten ---------- */
+let lock=null;
+async function wake(){try{if('wakeLock' in navigator)lock=await navigator.wakeLock.request('screen')}catch(e){lock=null}}
+function sleep(){try{lock&&lock.release()}catch(e){} lock=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running)wake()});
+
+/* ---------- Ablauf ---------- */
+const show=id=>document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+let running=false, paused=false, elapsed=0, last=0, seg=-1, raf=0, tick=0;
+const speed=()=>cfg.fast?10:1;
+
+function startFlow(){
+  initAudio(); preload(); applyTheme(); wake();
+  show('sRun'); render(0,-1);
+  const o=$('#oCount'), n=$('#countNum'); o.classList.add('on');
+  const steps=['3','2','1','Los!']; let i=0, t0=performance.now();
+  say(['countdown']);
+  /* Start erst, wenn Anzeige fertig UND Ansage zu Ende ist (max. 6 s), sonst schneidet "Schrubben" sie ab */
+  const go=()=>{ const busy=current||(window.speechSynthesis&&speechSynthesis.speaking)||queue.length;
+    if(busy&&performance.now()-t0<6000){setTimeout(go,100);return}
+    o.classList.remove('on'); run() };
+  const step=()=>{ n.textContent=steps[i]; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+    if(++i<steps.length) setTimeout(step,900); else setTimeout(go,700) };
+  step();
+}
+function run(){ running=true; paused=false; elapsed=0; seg=-1; last=performance.now(); loop(); tick=setInterval(loop,250) }
+function loop(){
+  if(!running)return;
+  const now=performance.now();
+  if(!paused) elapsed+=(now-last)/1000*speed();
+  last=now;
+  if(elapsed>=TOTAL){finish();return}
+  let s=0; for(let i=0;i<START.length;i++) if(elapsed>=START[i]) s=i;
+  if(s!==seg){ seg=s; cue(s) }
+  render(elapsed,seg);
+  cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
+}
+function cue(s){
+  glitter();
+  const g=SEGS[s];
+  hush(); say(g.say||[cfg.free==='frei'?'frei-putzen':'nachputzen'],350);
+  flyFee(g.jaw);
+}
+function render(t,s){
+  for(let i=0;i<4;i++){
+    const p=Math.max(0,Math.min(1,(t-i*30)/30)), f=$('#f'+i);
+    f.style.setProperty('--p',p); f.classList.toggle('full',p>=1); f.classList.toggle('now',s>=0&&Math.floor(t/30)===i);
+  }
+  const up=$('#jUp'), lo=$('#jLo'), g=SEGS[s]||{zone:'',jaw:''};
+  [['up',up],['lo',lo]].forEach(([k,el])=>{
+    el.setAttribute('class','jaw');
+    if(s<0) return;
+    if(g.jaw==='all'||g.jaw===k) el.classList.add(g.zone); else el.classList.add('off');
+  });
+}
+function flyFee(j){
+  const f=$('#feeRun'); if(!f.animate||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const dy=j==='up'?-70:j==='lo'?70:0;
+  f.animate([{transform:'translate(0,0)'},{transform:`translate(-40%,${dy}%) scale(1.1)`},{transform:'translate(0,0)'}],{duration:1000,easing:'ease-in-out'});
+}
+function pause(){ if(!running)return; paused=true; hush(); $('#oPause').classList.add('on') }
+function resume(){ $('#oPause').classList.remove('on'); last=performance.now(); paused=false }
+function halt(){ running=false; clearInterval(tick); cancelAnimationFrame(raf); hush() }
+function finish(){ halt(); $('#oPause').classList.remove('on'); sleep(); celebrate() }
+
+/* ---------- Jubel und Kalender ---------- */
+function slotOf(d){ return isNight(d.getHours())?'a':'m' }
+function addStar(){ const d=new Date(), k=dkey(d), s=store.get('stars',{}); s[k]=s[k]||{}; s[k][slotOf(d)]=1; store.set('stars',s); return slotOf(d) }
+function drawWeek(hideToday){
+  const s=store.get('stars',{}), now=new Date(), mon=new Date(now); mon.setDate(now.getDate()-((now.getDay()+6)%7));
+  const names=['Mo','Di','Mi','Do','Fr','Sa','So'], todaySlot=slotOf(now);
+  $('#week').innerHTML=names.map((nm,i)=>{
+    const d=new Date(mon); d.setDate(mon.getDate()+i); const k=dkey(d), today=k===dkey(now), v=s[k]||{};
+    const cell=sl=>{const has=v[sl]&&!(hideToday&&today&&sl===todaySlot);
+      return `<div class="slot" ${today&&sl===todaySlot?'id="tslot"':''} title="${sl==='m'?'morgens':'abends'}"><svg><use href="#star" class="${has?'st':'em'}"/></svg></div>`};
+    return `<div class="day${today?' today':''}">${nm}${cell('m')}${cell('a')}</div>`;
+  }).join('');
+}
+function snow(){
+  for(let i=0;i<26;i++){const e=document.createElement('div'); e.className='snow';
+    e.style.left=Math.random()*100+'vw'; e.style.setProperty('--dx',(Math.random()*60-30)+'px');
+    const sz=6+Math.random()*10; e.style.width=e.style.height=sz+'px';
+    e.style.animationDuration=(2+Math.random()*1.6)+'s'; e.style.animationDelay=(Math.random()*.8)+'s';
+    document.body.appendChild(e); setTimeout(()=>e.remove(),4500)}
+}
+function celebrate(){
+  show('sEnd'); addStar(); drawWeek(true); glitter(); say(['super'],200); snow();
+  const fee=$('#feeEnd'); fee.classList.remove('spin'); void fee.offsetWidth; fee.classList.add('spin');
+  setTimeout(()=>{ // Zauberstab: Stern fliegt in den Kalender
+    const from=fee.getBoundingClientRect(), to=$('#tslot').getBoundingClientRect();
+    const st=document.createElement('div'); st.className='flystar';
+    st.innerHTML='<svg width="100%" height="100%"><use href="#star" fill="#ffcf4a"/></svg>';
+    st.style.left=(from.right-60)+'px'; st.style.top=(from.top)+'px'; document.body.appendChild(st);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      st.style.transform=`translate(${to.left+to.width/2-(from.right-30)}px,${to.top+to.height/2-(from.top+30)}px) scale(.4)`;
+    }));
+    glitter();
+    setTimeout(()=>{st.remove(); drawWeek(false)},1150);
+  },1500);
+}
+
+/* ---------- Eltern-Bereich (3 s halten) ---------- */
+let holdT=0, holdStart=0;
+const gear=$('#gear'), ring=gear.querySelector('.hold');
+function holdTick(){ const p=Math.min(1,(performance.now()-holdStart)/3000); ring.style.setProperty('--h',p);
+  if(p>=1){stopHold(); openParent()} else holdT=requestAnimationFrame(holdTick) }
+function stopHold(){ cancelAnimationFrame(holdT); holdT=0; ring.style.setProperty('--h',0) }
+gear.addEventListener('pointerdown',e=>{e.preventDefault(); holdStart=performance.now(); holdT=requestAnimationFrame(holdTick)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>gear.addEventListener(ev,stopHold));
+gear.addEventListener('contextmenu',e=>e.preventDefault());
+
+const hoursOpts=Array.from({length:24},(_,h)=>`<option value="${h}">${pad(h)}:00 Uhr</option>`).join('');
+$('#pDark').innerHTML=hoursOpts; $('#pLight').innerHTML=hoursOpts;
+$('#pVoice').innerHTML=VOICES.map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
+$('#pVoice').addEventListener('change',e=>{cfg.voice=e.target.value; saveCfg()});
+function segSet(id,val){document.querySelectorAll(id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(val))))}
+function openParent(){
+  $('#pName').value=cfg.name; $('#pVoice').value=cfg.voice; $('#pDark').value=cfg.dark; $('#pLight').value=cfg.light;
+  segSet('#pFree',cfg.free); segSet('#pFast',cfg.fast); resetArm=false; $('#pReset').textContent='Sterne-Kalender leeren';
+  show('sParent');
+}
+$('#pFree').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; cfg.free=b.dataset.v; segSet('#pFree',cfg.free); saveCfg()});
+$('#pFast').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; cfg.fast=+b.dataset.v; segSet('#pFast',cfg.fast); saveCfg()});
+$('#pName').addEventListener('input',e=>{cfg.name=e.target.value.trim(); saveCfg(); applyName()});
+$('#pDark').addEventListener('change',e=>{cfg.dark=+e.target.value; saveCfg(); applyTheme()});
+$('#pLight').addEventListener('change',e=>{cfg.light=+e.target.value; saveCfg(); applyTheme()});
+let resetArm=false;
+$('#pReset').addEventListener('click',e=>{ if(!resetArm){resetArm=true; e.target.textContent='Wirklich leeren? Nochmal tippen'; return}
+  store.set('stars',{}); resetArm=false; e.target.textContent='Kalender ist leer'});
+$('#pClose').addEventListener('click',()=>{applyName(); applyTheme(); show('sStart')});
+
+/* ---------- Knöpfe ---------- */
+$('#go').addEventListener('click',startFlow);
+$('#pauseBtn').addEventListener('click',pause);
+$('#resume').addEventListener('click',resume);
+$('#stop').addEventListener('click',finish);
+$('#done').addEventListener('click',()=>{applyTheme(); show('sStart')});
+
+applyName(); applyTheme(); setInterval(()=>{if(!running)applyTheme()},60000);
+}
+</script>
+</body>
+</html>
