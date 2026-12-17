@@ -40,4 +40,8 @@ Dann `http://localhost:8000` aufrufen.
 1. Ordner `voices/<id>/` mit den 7 MP3-Dateien anlegen (Namen wie oben).
 2. In `index.html` im Array `VOICES` einen Eintrag `{id:'<id>', name:'<Anzeigename>'}` ergänzen.
 
-**Hinweis:** Das Repo enthält private Familienstimmen und sollte privat bleiben.
+## Online öffnen
+
+Die App läuft über GitHub Pages: https://readysetrob.github.io/zahnputz-fee/
+
+**Hinweis:** Das Repo und die Seite sind öffentlich. Die Sprachaufnahmen in `voices/` sind damit für jeden abrufbar.
