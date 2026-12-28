@@ -1,6 +1,6 @@
 # Zahnputz-Fee
 
-Zahnputz-Timer für Kinder ab ca. 5 Jahren, als Web-App (eine HTML-Datei, läuft im Browser, z. B. Chrome auf Android). Keine Verbindung zur Zahnbürste, alle Daten bleiben lokal auf dem Gerät.
+Zahnputz-Timer für Kinder ab ca. 5 Jahren, als Web-App (eine HTML-Datei, läuft im Browser, z. B. Chrome auf Android). Keine Verbindung zur Zahnbürste, die Daten bleiben lokal auf dem Gerät. Nur die Sterne können auf Wunsch zwischen mehreren Handys abgeglichen werden.
 
 ## Ablauf (2 Minuten)
 
@@ -25,6 +25,13 @@ Vorher Countdown 3-2-1, danach Jubel-Animation und ein Stern im Wochenkalender (
 - `voices/<name>/01-countdown.mp3 … 07-super.mp3`: Ansagen pro Stimme (Papa, Mama, Jana, Opa, Doris). Fehlt eine Datei, nutzt die App die Sprachausgabe des Geräts.
 - `manifest.webmanifest`, `icons/`: Name und Icon für die Installation auf dem Handy
 - `screens/`: Screenshots des Startbildschirms
+
+## Sterne zwischen Handys abgleichen
+
+Über Firebase Firestore. Im Eltern-Bereich auf jedem Handy denselben Familiencode eintragen. Gespeichert werden nur Datum, morgens/abends und Stern. Ohne Verbindung sammelt das Handy weiter und gleicht später ab.
+
+- `FIREBASE` in `index.html`: `projectId` und `apiKey` des Firebase-Projekts (öffentliche Kennungen). Leer heißt: kein Abgleich.
+- `firestore.rules`: Zugriffsregeln, in der Firebase-Konsole einfügen. Sie enthalten nur den SHA-256-Wert des Familiencodes. Der Code selbst gehört nicht ins Repo.
 
 ## Lokal starten
 
