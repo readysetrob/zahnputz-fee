@@ -243,7 +243,7 @@ const store={get(k,d){try{const v=localStorage.getItem('zp.'+k);return v==null?d
 const cfg=Object.assign({name:'Flocke',free:'nach',dark:16,light:4,fast:0,voice:'papa'},store.get('cfg',{}));
 const saveCfg=()=>store.set('cfg',cfg);
 /* Öffentliche Kennungen des Firebase-Projekts (keine Passwörter); den Zugriff regelt firestore.rules. Leer = kein Abgleich. */
-const FIREBASE={projectId:'',apiKey:''};
+const FIREBASE={projectId:'zahnputz-fee',apiKey:'AIzaSyB9hwGyUqNk2Le2VzsC6CZYRAsoGdM-up0'};
 
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
