@@ -23,6 +23,7 @@ Vorher Countdown 3-2-1, danach Jubel-Animation und ein Stern im Wochenkalender (
 
 - `index.html`: die komplette App
 - `voices/<name>/01-countdown.mp3 … 07-super.mp3`: Ansagen pro Stimme (Papa, Mama, Jana, Opa, Doris). Fehlt eine Datei, nutzt die App die Sprachausgabe des Geräts.
+- `manifest.webmanifest`, `icons/`: Name und Icon für die Installation auf dem Handy
 - `screens/`: Screenshots des Startbildschirms
 
 ## Lokal starten
@@ -43,5 +44,7 @@ Dann `http://localhost:8000` aufrufen.
 ## Online öffnen
 
 Die App läuft über GitHub Pages: https://readysetrob.github.io/zahnputz-fee/
+
+Installieren auf Android: Seite in Chrome öffnen, Menü (⋮), „Zum Startbildschirm hinzufügen“, dann „Installieren“.
 
 **Hinweis:** Das Repo und die Seite sind öffentlich. Die Sprachaufnahmen in `voices/` sind damit für jeden abrufbar.

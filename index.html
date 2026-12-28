@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zahnputz-Fee</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-maskable-192.png">
+<meta name="theme-color" content="#e4f3fb">
 <meta name="claude:search" content="Zahnputz-App für Kinder: Eine runde Fee führt mit Stimme und Glitzerklang durch zwei Minuten Zähneputzen. Ein Gebiss von oben zeigt, welche Fläche gerade dran ist, vier Schneeflocken zeigen die Restzeit, am Ende gibt es einen Stern im Wochenkalender. Startbildschirm morgens mit Sonnenaufgang über Schneehügeln, abends mit funkelnden Sternen und Mondsichel; Pastell-Winterfarben. Ähnlich einem Zahnputz-Timer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
@@ -239,7 +243,7 @@ const saveCfg=()=>store.set('cfg',cfg);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const isNight=(h=new Date().getHours())=>cfg.dark>cfg.light?(h>=cfg.dark||h<cfg.light):(h>=cfg.dark&&h<cfg.light);
-const applyTheme=()=>document.body.classList.toggle('night',isNight());
+const applyTheme=()=>{const n=isNight(); document.body.classList.toggle('night',n); $('meta[name=theme-color]').content=n?'#0d1a3d':'#e4f3fb'};
 const applyName=()=>{$('#nameStart').textContent=cfg.name||'Fee'};
 
 /* ---------- Funkelsterne (nur Startbildschirm, abends) ---------- */
