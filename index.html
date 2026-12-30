@@ -87,6 +87,8 @@ body.night .count{color:var(--glow)}
 .slot svg{width:24px;height:24px}
 .slot .st{fill:#ffcf4a}
 .slot .em{fill:none;stroke:var(--soft);stroke-width:1.5;opacity:.5}
+.panel .week{width:100%;padding:0;background:none;border-radius:0}
+.panel .slot{width:min(36px,100%);height:auto;aspect-ratio:1}
 .flystar{position:fixed;width:60px;height:60px;z-index:9;pointer-events:none;transition:transform 1.1s cubic-bezier(.5,-0.3,.4,1),width 1.1s,height 1.1s}
 .snow{position:fixed;top:-20px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 6px #bfe6ff;pointer-events:none;animation:fall linear forwards;z-index:4}
 @keyframes fall{to{transform:translateY(110vh) translateX(var(--dx))}}
@@ -210,6 +212,9 @@ body.night .h1{fill:#26306a}body.night .h2{fill:#1a2257}
 <section class="screen" id="sParent">
   <div class="panel">
     <h2>Eltern-Bereich</h2>
+    <div class="row"><span class="lb">Sternenkarte dieser Woche</span>
+      <div class="week" id="pWeek"></div>
+      <p class="note">Obere Reihe morgens, untere Reihe abends.</p></div>
     <div class="row"><label for="pName">Name der Fee</label><input type="text" id="pName" maxlength="20" autocomplete="off"></div>
     <div class="row"><label for="pVoice">Stimme</label><select id="pVoice"></select>
       <p class="note">Fehlt eine Aufnahme, spricht die Handy-Sprachausgabe.</p></div>
@@ -447,7 +452,7 @@ async function syncStars(){
     for(const d in local)for(const sl in local[d]){const v=join?g:local[d][sl]; if(v>=g)all[d+'_'+sl]=v}
     for(const k in rs)if(rs[k]>=g)all[k]=rs[k];
     for(const k in all){const [d,sl]=k.split('_'); (out[d]=out[d]||{})[sl]=all[k]}
-    store.set('stars',out); store.set('gen',g); store.set('join',false);
+    store.set('stars',out); store.set('gen',g); store.set('join',false); drawParentWeek();
     const fresh=g>rg, send=Object.keys(all).filter(k=>fresh||!(rs[k]>=g));
     if(fresh||send.length){
       const fields={s:{mapValue:{fields:Object.fromEntries(send.map(k=>[k,{integerValue:String(all[k])}]))}}};
@@ -553,16 +558,18 @@ $('#pPlan').innerHTML='<span></span><span class="hd">morgens</span><span class="
 $('#pPlan').addEventListener('change',savePlan);
 $('#pPlanAll').addEventListener('click',()=>{ ['m','a'].forEach(s=>{const v=$(`#pPlan [data-k=d1${s}]`).value; document.querySelectorAll(`#pPlan [data-k$=${s}]`).forEach(i=>i.value=v)}); savePlan() });
 $('#pPush').addEventListener('click',e=>{const b=e.target.closest('button'); if(b&&!b.disabled)setPush(b.dataset.v==='1')});
-function drawWeek(hideToday){
+/* Nach dem Putzen in #week, zum Ansehen im Eltern-Bereich in #pWeek; nur #week hat das Flugziel #tslot */
+function drawWeek(hideToday,box='#week'){
   const s=store.get('stars',{}), now=new Date(), mon=new Date(now); mon.setDate(now.getDate()-((now.getDay()+6)%7));
   const names=['Mo','Di','Mi','Do','Fr','Sa','So'], todaySlot=slotOf(now);
-  $('#week').innerHTML=names.map((nm,i)=>{
+  $(box).innerHTML=names.map((nm,i)=>{
     const d=new Date(mon); d.setDate(mon.getDate()+i); const k=dkey(d), today=k===dkey(now), v=s[k]||{};
     const cell=sl=>{const has=v[sl]&&!(hideToday&&today&&sl===todaySlot);
-      return `<div class="slot" ${today&&sl===todaySlot?'id="tslot"':''} title="${sl==='m'?'morgens':'abends'}"><svg><use href="#star" class="${has?'st':'em'}"/></svg></div>`};
+      return `<div class="slot" ${box==='#week'&&today&&sl===todaySlot?'id="tslot"':''} title="${sl==='m'?'morgens':'abends'}"><svg><use href="#star" class="${has?'st':'em'}"/></svg></div>`};
     return `<div class="day${today?' today':''}">${nm}${cell('m')}${cell('a')}</div>`;
   }).join('');
 }
+const drawParentWeek=()=>drawWeek(false,'#pWeek');
 function snow(){
   for(let i=0;i<26;i++){const e=document.createElement('div'); e.className='snow';
     e.style.left=Math.random()*100+'vw'; e.style.setProperty('--dx',(Math.random()*60-30)+'px');
@@ -604,6 +611,7 @@ $('#pVoice').innerHTML=VOICES.map(v=>`<option value="${v.id}">${v.name}</option>
 $('#pVoice').addEventListener('change',e=>{cfg.voice=e.target.value; saveCfg()});
 function segSet(id,val){document.querySelectorAll(id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(val))))}
 function openParent(){
+  drawParentWeek();
   $('#pName').value=cfg.name; $('#pVoice').value=cfg.voice; $('#pDark').value=cfg.dark; $('#pLight').value=cfg.light;
   segSet('#pFree',cfg.free); segSet('#pFast',cfg.fast); resetArm=false; $('#pReset').textContent='Sterne-Kalender leeren';
   $('#rowSync').hidden=!FIREBASE.projectId; $('#pCode').value=(store.get('code','').match(/.{1,4}/g)||[]).join('-'); showSync(); syncStars(); $('#rowPush').hidden=!FIREBASE.projectId; loadPlan();
@@ -618,7 +626,7 @@ $('#pDark').addEventListener('change',e=>{cfg.dark=+e.target.value; saveCfg(); a
 $('#pLight').addEventListener('change',e=>{cfg.light=+e.target.value; saveCfg(); applyTheme()});
 let resetArm=false;
 $('#pReset').addEventListener('click',e=>{ if(!resetArm){resetArm=true; e.target.textContent='Wirklich leeren? Nochmal tippen'; return}
-  store.set('stars',{}); store.set('gen',store.get('gen',1)+1); syncStars(); resetArm=false; e.target.textContent='Kalender ist leer'});
+  store.set('stars',{}); store.set('gen',store.get('gen',1)+1); drawParentWeek(); syncStars(); resetArm=false; e.target.textContent='Kalender ist leer'});
 $('#pClose').addEventListener('click',()=>{applyName(); applyTheme(); show('sStart')});
 
 /* ---------- Knöpfe ---------- */

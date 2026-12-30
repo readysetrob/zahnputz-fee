@@ -20,7 +20,7 @@ Kleiner blauer Knopf mit 2 Flocken unter dem großen Start-Knopf (4 Flocken). 30
 ## Bedienung
 
 - Start-Knopf auf dem Startbildschirm, große Pause-Taste während des Putzens.
-- Eltern-Bereich: Zahnrad **3 Sekunden gedrückt halten**. Dort u. a. Stimme, Name der Fee, Uhrzeit für Hell/Dunkel und Schnelltest.
+- Eltern-Bereich: Zahnrad **3 Sekunden gedrückt halten**. Dort u. a. die Sternenkarte der Woche (nur zum Ansehen), Stimme, Name der Fee, Uhrzeit für Hell/Dunkel und Schnelltest.
 - Farbwelt wechselt nach Uhrzeit: morgens hell (Pastell), abends Nachthimmel.
 
 ## Dateien
