@@ -39,6 +39,17 @@ h1{font-size:34px;line-height:1.05;margin:0;text-align:center;font-weight:700}
 .fee{width:150px;height:170px}
 .fee svg{width:100%;height:100%;overflow:visible}
 .feename{font-weight:700;font-size:22px;margin-top:-8px}
+/* Kurz-Modus: 4 Flocken = 2 Minuten, 2 Flocken = 1 Minute */
+.big,.small{align-content:center;grid-auto-flow:row}
+.small{width:112px;height:112px;border-radius:50%;border:0;background:var(--glow);color:#1f3a5f;display:grid;place-items:center;gap:4px;margin-top:6px;box-shadow:0 8px 22px rgba(80,150,210,.3),inset 0 -5px 0 rgba(0,0,0,.1)}
+.small>svg{width:30px;height:30px;margin-left:5px}
+.dur{display:flex;gap:4px;justify-content:center}
+.dur svg,.big .dur svg{width:23px;height:23px;margin:0;stroke:currentColor;fill:none}
+.big .dur{margin-top:-6px}
+body.short #f2,body.short #f3,body.short #week{display:none}
+body.short .flakes{gap:26px}
+body.short .flake{--s:104px}
+body.short #feeEnd{width:230px;height:260px}
 /* putzen */
 .flakes{display:flex;gap:min(3vw,16px)}
 .flake{--s:min(20vw,88px);flex:none;width:var(--s);height:var(--s);border-radius:50%;background:conic-gradient(var(--glow) calc(var(--p,0)*1turn),var(--ring) 0);display:grid;place-items:center;transition:transform .3s}
@@ -173,7 +184,8 @@ body.night .h1{fill:#26306a}body.night .h2{fill:#1a2257}
   <button class="gear" id="gear" aria-label="Eltern-Bereich, 3 Sekunden gedrückt halten"><span class="hold"></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
   <div class="fee" id="feeStart"><svg><use href="#fee"/></svg></div>
   <div class="feename" id="nameStart">Flocke</div>
-  <button class="big" id="go" aria-label="Zähneputzen starten"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg></button>
+  <button class="big" id="go" aria-label="Zähneputzen starten, 2 Minuten"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg><span class="dur" aria-hidden="true"><svg><use href="#flk"/></svg><svg><use href="#flk"/></svg><svg><use href="#flk"/></svg><svg><use href="#flk"/></svg></span></button>
+  <button class="small" id="goShort" aria-label="Kurz mal putzen, 1 Minute"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg><span class="dur" aria-hidden="true"><svg><use href="#flk"/></svg><svg><use href="#flk"/></svg></span></button>
 </section>
 
 <!-- Putzen -->
@@ -229,7 +241,7 @@ body.night .h1{fill:#26306a}body.night .h2{fill:#1a2257}
 <script>
 {
 const $=s=>document.querySelector(s);
-const SEGS=[
+const FULL={segs:[
   {zone:'kau',jaw:'lo',say:['schrubben']},
   {zone:'kau',jaw:'up',say:[]},
   {zone:'aus',jaw:'lo',say:['zaehne-zeigen']},
@@ -237,8 +249,10 @@ const SEGS=[
   {zone:'in',jaw:'lo',say:['innen']},
   {zone:'in',jaw:'up',say:[]},
   {zone:'frei',jaw:'all',say:null}
-];
-const START=[0,15,30,45,60,75,90], TOTAL=120;
+], start:[0,15,30,45,60,75,90], total:120};
+/* Kurz mal putzen: 30 s unten, 30 s oben; ohne Stimme, ohne Stern im Kalender */
+const SHORT={segs:[{zone:'kau',jaw:'lo'},{zone:'kau',jaw:'up'}], start:[0,30], total:60, short:true};
+let mode=FULL;
 /* Ansagen: Datei voices/<stimme>/<nr>-<id>.mp3; fehlt sie, spricht die Handy-Sprachausgabe den Text */
 const LINES={
   'countdown':['01','Drei, zwei, eins, los!'],
@@ -338,12 +352,13 @@ const show=id=>document.querySelectorAll('.screen').forEach(s=>s.classList.toggl
 let running=false, paused=false, elapsed=0, last=0, seg=-1, raf=0, tick=0;
 const speed=()=>cfg.fast?10:1;
 
-function startFlow(){
-  initAudio(); preload(); applyTheme(); wake();
+function startFlow(m){
+  mode=m; document.body.classList.toggle('short',!!m.short);
+  initAudio(); if(!m.short)preload(); applyTheme(); wake();
   show('sRun'); render(0,-1);
   const o=$('#oCount'), n=$('#countNum'); o.classList.add('on');
   const steps=['3','2','1','Los!']; let i=0, t0=performance.now();
-  say(['countdown']);
+  if(!m.short)say(['countdown']);
   /* Start erst, wenn Anzeige fertig UND Ansage zu Ende ist (max. 6 s), sonst schneidet "Schrubben" sie ab */
   const go=()=>{ const busy=current||(window.speechSynthesis&&speechSynthesis.speaking)||queue.length;
     if(busy&&performance.now()-t0<6000){setTimeout(go,100);return}
@@ -358,16 +373,16 @@ function loop(){
   const now=performance.now();
   if(!paused) elapsed+=(now-last)/1000*speed();
   last=now;
-  if(elapsed>=TOTAL){finish();return}
-  let s=0; for(let i=0;i<START.length;i++) if(elapsed>=START[i]) s=i;
+  if(elapsed>=mode.total){finish();return}
+  let s=0; for(let i=0;i<mode.start.length;i++) if(elapsed>=mode.start[i]) s=i;
   if(s!==seg){ seg=s; cue(s) }
   render(elapsed,seg);
   cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
 }
 function cue(s){
   glitter();
-  const g=SEGS[s];
-  hush(); say(g.say||[cfg.free==='frei'?'frei-putzen':'nachputzen'],350);
+  const g=mode.segs[s];
+  hush(); if(!mode.short)say(g.say||[cfg.free==='frei'?'frei-putzen':'nachputzen'],350);
   flyFee(g.jaw);
 }
 function render(t,s){
@@ -375,7 +390,7 @@ function render(t,s){
     const p=Math.max(0,Math.min(1,(t-i*30)/30)), f=$('#f'+i);
     f.style.setProperty('--p',p); f.classList.toggle('full',p>=1); f.classList.toggle('now',s>=0&&Math.floor(t/30)===i);
   }
-  const up=$('#jUp'), lo=$('#jLo'), g=SEGS[s]||{zone:'',jaw:''};
+  const up=$('#jUp'), lo=$('#jLo'), g=mode.segs[s]||{zone:'',jaw:''};
   [['up',up],['lo',lo]].forEach(([k,el])=>{
     el.setAttribute('class','jaw');
     if(s<0) return;
@@ -556,8 +571,10 @@ function snow(){
     document.body.appendChild(e); setTimeout(()=>e.remove(),4500)}
 }
 function celebrate(){
-  show('sEnd'); addStar(); drawWeek(true); glitter(); say(['super'],200); snow();
+  show('sEnd'); glitter(); snow();
+  if(!mode.short){ addStar(); drawWeek(true); say(['super'],200) }
   const fee=$('#feeEnd'); fee.classList.remove('spin'); void fee.offsetWidth; fee.classList.add('spin');
+  if(mode.short)return; // nur Lob
   setTimeout(()=>{ // Zauberstab: Stern fliegt in den Kalender
     const from=fee.getBoundingClientRect(), to=$('#tslot').getBoundingClientRect();
     const st=document.createElement('div'); st.className='flystar';
@@ -605,7 +622,8 @@ $('#pReset').addEventListener('click',e=>{ if(!resetArm){resetArm=true; e.target
 $('#pClose').addEventListener('click',()=>{applyName(); applyTheme(); show('sStart')});
 
 /* ---------- Knöpfe ---------- */
-$('#go').addEventListener('click',()=>{syncStars(); startFlow()});
+$('#go').addEventListener('click',()=>{syncStars(); startFlow(FULL)});
+$('#goShort').addEventListener('click',()=>startFlow(SHORT));
 $('#pauseBtn').addEventListener('click',pause);
 $('#resume').addEventListener('click',resume);
 $('#stop').addEventListener('click',finish);

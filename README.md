@@ -13,6 +13,10 @@ Vier Abschnitte à 30 Sekunden, passend zum 30-s-Takt der elektrischen Zahnbürs
 
 Vorher Countdown 3-2-1, danach Jubel-Animation und ein Stern im Wochenkalender (morgens/abends).
 
+## Kurz mal putzen (1 Minute)
+
+Kleiner blauer Knopf mit 2 Flocken unter dem großen Start-Knopf (4 Flocken). 30 s unten, 30 s oben, ohne Stimme. Am Ende nur Lob, kein Stern im Kalender.
+
 ## Bedienung
 
 - Start-Knopf auf dem Startbildschirm, große Pause-Taste während des Putzens.
