@@ -1,0 +1,41 @@
+name: Erinnerungen verschicken
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Testnachricht sofort an alle angemeldeten Handys'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Immer nur ein wartender Lauf. Tests laufen unabhängig davon.
+concurrency:
+  group: erinnerungen-${{ inputs.test && 'test' || 'plan' }}
+
+jobs:
+  senden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 230
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: push
+      - run: node senden.mjs
+        working-directory: push
+        env:
+          FIREBASE_PROJEKT: zahnputz-fee
+          FIREBASE_KEY: AIzaSyB9hwGyUqNk2Le2VzsC6CZYRAsoGdM-up0
+          VAPID_PUBLIC_KEY: BLKK-8dDaGUpOFTOgrlBCmp5zIaCAyL5LheHkCIf0gbHpR4t9dLvNjVZ8MW2x6vBOWwVZt1IaJ4hamC7UVU46b0
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FAMILIENCODE: ${{ secrets.FAMILIENCODE }}
+          TEST: ${{ inputs.test }}

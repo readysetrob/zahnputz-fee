@@ -1,6 +1,6 @@
 # Zahnputz-Fee
 
-Zahnputz-Timer für Kinder ab ca. 5 Jahren, als Web-App (eine HTML-Datei, läuft im Browser, z. B. Chrome auf Android). Keine Verbindung zur Zahnbürste, die Daten bleiben lokal auf dem Gerät. Nur die Sterne können auf Wunsch zwischen mehreren Handys abgeglichen werden.
+Zahnputz-Timer für Kinder ab ca. 5 Jahren, als Web-App (eine HTML-Datei, läuft im Browser, z. B. Chrome auf Android). Keine Verbindung zur Zahnbürste, die Daten bleiben lokal auf dem Gerät. Nur die Sterne und die Erinnerungen laufen auf Wunsch über Firebase.
 
 ## Ablauf (2 Minuten)
 
@@ -32,6 +32,17 @@ Vorher Countdown 3-2-1, danach Jubel-Animation und ein Stern im Wochenkalender (
 
 - `FIREBASE` in `index.html`: `projectId` und `apiKey` des Firebase-Projekts (öffentliche Kennungen). Leer heißt: kein Abgleich.
 - `firestore.rules`: Zugriffsregeln, in der Firebase-Konsole einfügen. Sie enthalten nur den SHA-256-Wert des Familiencodes. Der Code selbst gehört nicht ins Repo.
+
+## Erinnerungen (Push)
+
+Im Eltern-Bereich lassen sich je Wochentag eine Uhrzeit morgens und abends einstellen und die Erinnerungen pro Handy einschalten. Voraussetzung: Familiencode eingetragen und App in Chrome auf Android installiert.
+
+- `sw.js`: zeigt die Push-Meldung an (kein Offline-Speicher).
+- Firestore-Dokument `erinnerungen/<Familiencode>`: Uhrzeiten und Push-Adressen der Handys, Zugriff über `firestore.rules`.
+- `push/` und `.github/workflows/erinnerungen.yml`: Versand über GitHub Actions. GitHub startet geplante Läufe oft verspätet, daher schaut jeder Lauf 150 Minuten voraus, wartet auf den Termin und holt Verpasstes bis 60 Minuten nach.
+- Nötige Secrets (Settings > Secrets and variables > Actions): `VAPID_PRIVATE_KEY`, `FAMILIENCODE`. Beide gehören nie ins Repo.
+- Test: Actions > „Erinnerungen verschicken“ > Run workflow. Zeitrechnung prüfen: `cd push && npm ci && npm test`.
+- GitHub schaltet geplante Läufe in öffentlichen Repos nach 60 Tagen ohne Aktivität ab. Der Eltern-Bereich warnt, wenn der Versand über 24 Stunden still ist. Dann unter Actions auf „Enable workflow“ tippen.
 
 ## Lokal starten
 

@@ -92,6 +92,11 @@ body.night .count{color:var(--glow)}
 .seg button{flex:1 1 140px;min-height:48px;border-radius:12px;border:2px solid var(--ring);background:var(--bg);padding:6px 10px}
 .seg button[aria-pressed=true]{border-color:var(--btn);background:var(--btn);color:var(--btnink);font-weight:700}
 .hours{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.plan{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:center}
+.plan .hd{font-size:14px;color:var(--soft)}
+.plan input{font:inherit;font-size:17px;width:100%;padding:8px 10px;border-radius:12px;border:2px solid var(--ring);background:var(--bg);color:var(--ink);min-height:48px}
+body.night .plan input{color-scheme:dark}
+.plain{border:2px solid var(--ring);background:var(--bg);border-radius:12px;min-height:48px;padding:6px 10px}
 .note{font-size:14px;color:var(--soft);margin:0}
 .danger{background:transparent;border:2px solid #e07a8a;color:#c44d62;border-radius:12px;min-height:48px}
 body.night .danger{color:#ffb3c0;border-color:#ffb3c0}
@@ -206,6 +211,12 @@ body.night .h1{fill:#26306a}body.night .h2{fill:#1a2257}
       <p class="note">Nur zum Ausprobieren des Ablaufs.</p></div>
     <div class="row" id="rowSync"><label for="pCode">Familiencode</label><input type="text" id="pCode" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false">
       <p class="note" id="pSync" role="status"></p></div>
+    <div class="row" id="rowPush"><span class="lb">Erinnerungen auf diesem Handy</span>
+      <div class="seg" id="pPush"><button data-v="0" aria-pressed="true">Aus</button><button data-v="1" aria-pressed="false">An</button></div>
+      <p class="note" id="pPushNote" role="status"></p>
+      <div class="plan" id="pPlan"></div>
+      <button class="plain" id="pPlanAll">Zeiten von Montag für alle Tage</button>
+      <p class="note">Leeres Feld heißt: keine Erinnerung. Die Zeiten gelten für alle Handys mit eurem Familiencode.</p></div>
     <button class="danger" id="pReset">Sterne-Kalender leeren</button>
     <button class="pill" id="pClose">Fertig</button>
   </div>
@@ -244,6 +255,9 @@ const cfg=Object.assign({name:'Flocke',free:'nach',dark:16,light:4,fast:0,voice:
 const saveCfg=()=>store.set('cfg',cfg);
 /* Öffentliche Kennungen des Firebase-Projekts (keine Passwörter); den Zugriff regelt firestore.rules. Leer = kein Abgleich. */
 const FIREBASE={projectId:'zahnputz-fee',apiKey:'AIzaSyB9hwGyUqNk2Le2VzsC6CZYRAsoGdM-up0'};
+
+/* Öffentlicher Teil des Push-Schlüssels; der private liegt nur als GitHub-Secret vor */
+const PUSH_KEY='BLKK-8dDaGUpOFTOgrlBCmp5zIaCAyL5LheHkCIf0gbHpR4t9dLvNjVZ8MW2x6vBOWwVZt1IaJ4hamC7UVU46b0';
 
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -395,10 +409,10 @@ function showSync(){
   $('#pSync').textContent=!store.get('code','')?'Auf beiden Handys denselben Code eintragen, dann teilen sie sich die Sterne.':
     ({ok:'Verbunden.',denied:'Code wird nicht angenommen. Bitte prüfen.',offline:'Gerade keine Verbindung. Wird später nachgeholt.'}[store.get('syncState','')]||'Verbinde …')+when;
 }
-async function fire(code,opt={},mask=[]){
+async function fire(code,opt={},mask=[],col='familien'){
   const q=new URLSearchParams({key:FIREBASE.apiKey}); mask.forEach(m=>q.append('updateMask.fieldPaths',m));
   const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),10000);
-  try{ return await fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/familien/${code}?${q}`,{...opt,cache:'no-store',signal:ctl.signal}) }
+  try{ return await fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/${col}/${code}?${q}`,{...opt,cache:'no-store',signal:ctl.signal}) }
   finally{ clearTimeout(to) }
 }
 async function syncStars(){
@@ -433,6 +447,97 @@ async function syncStars(){
   }catch(e){ setSync('offline') }
   finally{ syncBusy=false; if(syncAgain){syncAgain=false; syncStars()} }
 }
+
+/* ---------- Erinnerungen (Web-Push) ----------
+   Dokument erinnerungen/<code>: p = Uhrzeiten {"d1m":"07:00","d1a":"18:30",…} (Tag 1–7 = Mo–So, m/a = morgens/abends),
+   t = letzte Änderung, h = Handys mit ihrer Push-Adresse, l = letzter Lauf des Versands.
+   Verschickt wird von GitHub Actions, siehe push/senden.mjs. */
+const pushOk='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const DAYS=['Mo','Di','Mi','Do','Fr','Sa','So'];
+let pushMsg='', lastRun=null, planQueue=Promise.resolve();
+const devId=()=>{let i=store.get('dev',''); if(!i){i='h'+[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join(''); store.set('dev',i)} return i};
+const strMap=o=>({mapValue:{fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,{stringValue:v}]))}});
+async function putReminder(fields,mask){
+  const code=store.get('code',''); if(!code)throw new Error('code');
+  const r=await fire(code,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields})},mask,'erinnerungen');
+  if(!r.ok)throw new Error(r.status===403?'denied':'offline');
+}
+const pushErr=e=>({code:'Bitte zuerst oben den Familiencode eintragen.',denied:'Zugriff abgelehnt. Bitte Familiencode prüfen.',
+  blocked:'Benachrichtigungen sind für diese App gesperrt. Bitte in den Android-Einstellungen der App erlauben.'}[e.message]||'Gerade keine Verbindung. Bitte später nochmal versuchen.');
+function showPush(){
+  const on=store.get('push',false); segSet('#pPush',on?1:0);
+  $('#pPush').querySelector('[data-v="1"]').disabled=!pushOk;
+  let t=pushMsg;
+  if(!t&&!pushOk)t='Dieser Browser kann keine Erinnerungen empfangen. Bitte die in Chrome installierte App nutzen.';
+  if(!t&&on&&lastRun!==null){
+    if(!lastRun)t='Angemeldet. Der Versand hat sich noch nie gemeldet.';
+    else if(Date.now()-lastRun>864e5)t='Achtung: Der Versand läuft seit '+new Date(lastRun).toLocaleDateString('de-DE',{day:'numeric',month:'long'})+' nicht mehr. Bitte auf GitHub unter Actions prüfen.';
+  }
+  $('#pPushNote').textContent=t||(on?'Angemeldet. Erinnerungen können einige Minuten später kommen.':'Zum Empfangen einschalten.');
+}
+function drawPlan(){
+  const p=store.get('plan',{});
+  document.querySelectorAll('#pPlan input').forEach(i=>{if(i!==document.activeElement)i.value=p[i.dataset.k]||''});
+}
+async function subscribe(){
+  await navigator.serviceWorker.register('sw.js');
+  const reg=await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:PUSH_KEY});
+  const j=sub.toJSON(), id=devId();
+  await putReminder({h:{mapValue:{fields:{[id]:strMap({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})}}}},['h.'+id]);
+  store.set('pushEp',store.get('code','')+' '+j.endpoint);
+}
+async function setPush(on){
+  pushMsg='Einen Moment …'; showPush();
+  try{
+    if(on){
+      if(!store.get('code',''))throw new Error('code');
+      if(await Notification.requestPermission()!=='granted')throw new Error('blocked');
+      await subscribe(); store.set('push',true);
+    }else{
+      await putReminder({},['h.'+devId()]);
+      const reg=await navigator.serviceWorker.getRegistration(), sub=reg&&await reg.pushManager.getSubscription();
+      if(sub)await sub.unsubscribe();
+      store.set('push',false); store.set('pushEp','');
+    }
+    pushMsg='';
+  }catch(e){ pushMsg=pushErr(e) }
+  showPush();
+}
+/* Beim Öffnen der App: Android kann die Push-Adresse erneuern, dann neu anmelden */
+async function checkPush(force){
+  if(!pushOk||!store.get('push',false))return;
+  try{
+    if(Notification.permission!=='granted')throw new Error('blocked');
+    const reg=await navigator.serviceWorker.getRegistration(), sub=reg&&await reg.pushManager.getSubscription();
+    if(force||!sub||store.get('pushEp','')!==store.get('code','')+' '+sub.endpoint)await subscribe();
+    pushMsg='';
+  }catch(e){ pushMsg=pushErr(e) }
+  showPush();
+}
+async function loadPlan(){
+  const code=store.get('code',''); pushMsg=''; lastRun=null; drawPlan(); showPush(); if(!code)return;
+  try{
+    await planQueue; // erst eigene Änderungen fertig speichern
+    const r=await fire(code,{},[],'erinnerungen'); if(r.status===403)throw new Error('denied'); if(!r.ok&&r.status!==404)throw new Error('offline');
+    const f=r.ok?(await r.json()).fields||{}:{};
+    if(code!==store.get('code',''))return;
+    const pf=(f.p&&f.p.mapValue.fields)||{}, hf=(f.h&&f.h.mapValue.fields)||{};
+    store.set('plan',Object.fromEntries(Object.entries(pf).map(([k,v])=>[k,v.stringValue]))); lastRun=f.l?+f.l.integerValue:0;
+    drawPlan(); showPush();
+    if(store.get('push',false)&&!hf[devId()])checkPush(true);
+  }catch(e){ pushMsg=pushErr(e); showPush() }
+}
+function savePlan(){
+  const p={}; document.querySelectorAll('#pPlan input').forEach(i=>{if(i.value)p[i.dataset.k]=i.value});
+  store.set('plan',p);
+  planQueue=planQueue.then(()=>putReminder({p:strMap(p),t:{integerValue:String(Date.now())}},['p','t'])).then(()=>{pushMsg=''},e=>{pushMsg='Nicht gespeichert. '+pushErr(e)}).then(showPush);
+}
+$('#pPlan').innerHTML='<span></span><span class="hd">morgens</span><span class="hd">abends</span>'+DAYS.map((d,i)=>
+  `<b>${d}</b>`+['m','a'].map(s=>`<input type="time" data-k="d${i+1}${s}" aria-label="${d} ${s==='m'?'morgens':'abends'}">`).join('')).join('');
+$('#pPlan').addEventListener('change',savePlan);
+$('#pPlanAll').addEventListener('click',()=>{ ['m','a'].forEach(s=>{const v=$(`#pPlan [data-k=d1${s}]`).value; document.querySelectorAll(`#pPlan [data-k$=${s}]`).forEach(i=>i.value=v)}); savePlan() });
+$('#pPush').addEventListener('click',e=>{const b=e.target.closest('button'); if(b&&!b.disabled)setPush(b.dataset.v==='1')});
 function drawWeek(hideToday){
   const s=store.get('stars',{}), now=new Date(), mon=new Date(now); mon.setDate(now.getDate()-((now.getDay()+6)%7));
   const names=['Mo','Di','Mi','Do','Fr','Sa','So'], todaySlot=slotOf(now);
@@ -484,14 +589,14 @@ function segSet(id,val){document.querySelectorAll(id+' button').forEach(b=>b.set
 function openParent(){
   $('#pName').value=cfg.name; $('#pVoice').value=cfg.voice; $('#pDark').value=cfg.dark; $('#pLight').value=cfg.light;
   segSet('#pFree',cfg.free); segSet('#pFast',cfg.fast); resetArm=false; $('#pReset').textContent='Sterne-Kalender leeren';
-  $('#rowSync').hidden=!FIREBASE.projectId; $('#pCode').value=(store.get('code','').match(/.{1,4}/g)||[]).join('-'); showSync(); syncStars();
+  $('#rowSync').hidden=!FIREBASE.projectId; $('#pCode').value=(store.get('code','').match(/.{1,4}/g)||[]).join('-'); showSync(); syncStars(); $('#rowPush').hidden=!FIREBASE.projectId; loadPlan();
   show('sParent');
 }
 $('#pFree').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; cfg.free=b.dataset.v; segSet('#pFree',cfg.free); saveCfg()});
 $('#pFast').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; cfg.fast=+b.dataset.v; segSet('#pFast',cfg.fast); saveCfg()});
 $('#pName').addEventListener('input',e=>{cfg.name=e.target.value.trim(); saveCfg(); applyName()});
 $('#pCode').addEventListener('change',e=>{const c=normCode(e.target.value); if(c===store.get('code',''))return;
-  store.set('code',c); store.set('join',true); store.set('syncAt',0); store.set('syncState',''); showSync(); syncStars()});
+  store.set('code',c); store.set('join',true); store.set('syncAt',0); store.set('syncState',''); showSync(); syncStars(); loadPlan()});
 $('#pDark').addEventListener('change',e=>{cfg.dark=+e.target.value; saveCfg(); applyTheme()});
 $('#pLight').addEventListener('change',e=>{cfg.light=+e.target.value; saveCfg(); applyTheme()});
 let resetArm=false;
@@ -506,7 +611,7 @@ $('#resume').addEventListener('click',resume);
 $('#stop').addEventListener('click',finish);
 $('#done').addEventListener('click',()=>{applyTheme(); show('sStart')});
 
-syncStars(); applyName(); applyTheme(); setInterval(()=>{if(!running)applyTheme()},60000);
+syncStars(); checkPush(); applyName(); applyTheme(); setInterval(()=>{if(!running)applyTheme()},60000);
 }
 </script>
 </body>

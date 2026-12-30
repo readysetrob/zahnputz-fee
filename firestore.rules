@@ -1,18 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Nur wer den Familiencode kennt, kommt an die Sterne. Hier steht nur sein SHA-256-Wert.
+    // Nur wer den Familiencode kennt, kommt an die Daten. Hier steht nur sein SHA-256-Wert.
+    function codeStimmt(code) {
+      return hashing.sha256(code).toHexString().lower() == '13312064abc019e278ddd05bf00c800417c4f138876bb698df598052f2539d8e';
+    }
+    // Sterne
     match /familien/{code} {
-      function codeStimmt() {
-        return hashing.sha256(code).toHexString().lower() == '13312064abc019e278ddd05bf00c800417c4f138876bb698df598052f2539d8e';
-      }
       function datenGueltig() {
         return request.resource.data.keys().hasOnly(['g', 's'])
           && request.resource.data.get('g', 1) is int
           && request.resource.data.get('s', {}) is map;
       }
-      allow get: if codeStimmt();
-      allow create, update: if codeStimmt() && datenGueltig();
+      allow get: if codeStimmt(code);
+      allow create, update: if codeStimmt(code) && datenGueltig();
+    }
+    // Erinnerungen: p = Uhrzeiten, t = zuletzt geändert, h = Handys (Push-Adressen), z = zuletzt verschickt, l = letzter Lauf des Versands
+    match /erinnerungen/{code} {
+      function planGueltig() {
+        return request.resource.data.keys().hasOnly(['p', 't', 'h', 'z', 'l'])
+          && request.resource.data.get('p', {}) is map
+          && request.resource.data.get('t', 1) is int
+          && request.resource.data.get('h', {}) is map
+          && request.resource.data.get('z', {}) is map
+          && request.resource.data.get('l', 1) is int;
+      }
+      allow get: if codeStimmt(code);
+      allow create, update: if codeStimmt(code) && planGueltig();
     }
   }
 }
