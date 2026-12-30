@@ -1,0 +1,19 @@
+name: Zeitplan wachhalten
+
+# GitHub schaltet Zeitpläne in öffentlichen Repos nach 60 Tagen ohne Aktivität ab.
+# Einmal pro Woche prüfen: Ist der letzte Commit älter als 30 Tage, einen kleinen Commit machen.
+on:
+  schedule:
+    - cron: '23 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  wachhalten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/wachhalten.sh

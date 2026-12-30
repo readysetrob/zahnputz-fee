@@ -46,7 +46,7 @@ Im Eltern-Bereich lassen sich je Wochentag eine Uhrzeit morgens und abends einst
 - `push/` und `.github/workflows/erinnerungen.yml`: Versand über GitHub Actions. GitHub startet geplante Läufe oft verspätet, daher schaut jeder Lauf 150 Minuten voraus, wartet auf den Termin und holt Verpasstes bis 60 Minuten nach.
 - Nötige Secrets (Settings > Secrets and variables > Actions): `VAPID_PRIVATE_KEY`, `FAMILIENCODE`. Beide gehören nie ins Repo.
 - Test: Actions > „Erinnerungen verschicken“ > Run workflow. Zeitrechnung prüfen: `cd push && npm ci && npm test`.
-- GitHub schaltet geplante Läufe in öffentlichen Repos nach 60 Tagen ohne Aktivität ab. Der Eltern-Bereich warnt, wenn der Versand über 24 Stunden still ist. Dann unter Actions auf „Enable workflow“ tippen.
+- GitHub schaltet geplante Läufe in öffentlichen Repos nach 60 Tagen ohne Aktivität ab. Dagegen macht `wachhalten.yml` einen kleinen Commit, sobald der letzte 30 Tage alt ist. Falls das einmal nicht greift: Der Eltern-Bereich warnt, wenn der Versand über 24 Stunden still ist. Dann unter Actions auf „Enable workflow“ tippen.
 
 ## Lokal starten
 
