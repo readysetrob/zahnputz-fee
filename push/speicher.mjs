@@ -24,7 +24,7 @@ export async function lesen(code) {
     plan: texte(f.p),
     gesendet: texte(f.z),
     geaendert: Number(f.t?.integerValue ?? 0),
-    handys: Object.entries(f.h?.mapValue?.fields ?? {}).map(([id, v]) => ({ id, ...texte(v) })),
+    handys: Object.entries(f.h?.mapValue?.fields ?? {}).map(([id, v]) => ({ id, ...texte(v) })).filter(h => h.endpoint),
   };
 }
 
@@ -34,4 +34,6 @@ async function schreiben(code, fields, maske) {
 }
 export const merkeGesendet = (code, slot, marke) => schreiben(code, { z: { mapValue: { fields: { [slot]: { stringValue: marke } } } } }, [`z.${slot}`]);
 export const merkeLauf = (code, ms) => schreiben(code, { l: { integerValue: String(ms) } }, ['l']);
+/** x = seit wann der Push-Dienst die Adresse nicht mehr kennt. Die App sieht das beim Öffnen und meldet sich neu an. */
+export const merkeErloschen = (code, id, seit) => schreiben(code, { h: { mapValue: { fields: { [id]: { mapValue: { fields: { x: { stringValue: seit } } } } } } } }, [`h.${id}.x`]);
 export const entferneHandy = (code, id) => schreiben(code, {}, [`h.${id}`]);

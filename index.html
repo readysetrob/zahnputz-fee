@@ -108,6 +108,7 @@ body.night .count{color:var(--glow)}
 .plan{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:center}
 .plan .hd{font-size:14px;color:var(--soft)}
 .plan input{font:inherit;font-size:17px;width:100%;padding:8px 10px;border-radius:12px;border:2px solid var(--ring);background:var(--bg);color:var(--ink);min-height:48px}
+body:not(.night) .plan input{color-scheme:light}
 body.night .plan input{color-scheme:dark}
 .plain{border:2px solid var(--ring);background:var(--bg);border-radius:12px;min-height:48px;padding:6px 10px}
 .note{font-size:14px;color:var(--soft);margin:0}
@@ -470,7 +471,7 @@ async function syncStars(){
 
 /* ---------- Erinnerungen (Web-Push) ----------
    Dokument erinnerungen/<code>: p = Uhrzeiten {"d1m":"07:00","d1a":"18:30",…} (Tag 1–7 = Mo–So, m/a = morgens/abends),
-   t = letzte Änderung, h = Handys mit ihrer Push-Adresse, l = letzter Lauf des Versands.
+   t = letzte Änderung, h = Handys mit ihrer Push-Adresse (s = angemeldet seit, x = erloschen seit), l = letzter Lauf des Versands.
    Verschickt wird von GitHub Actions, siehe push/senden.mjs. */
 const pushOk='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const DAYS=['Mo','Di','Mi','Do','Fr','Sa','So'];
@@ -499,13 +500,14 @@ function drawPlan(){
   const p=store.get('plan',{});
   document.querySelectorAll('#pPlan input').forEach(i=>{if(i!==document.activeElement)i.value=p[i.dataset.k]||''});
 }
-async function subscribe(){
+async function subscribe(fresh){
   await navigator.serviceWorker.register('sw.js');
   const reg=await navigator.serviceWorker.ready;
-  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:PUSH_KEY});
+  const old=await reg.pushManager.getSubscription();
+  if(old&&fresh)await old.unsubscribe(); // Adresse ist beim Push-Dienst erloschen, eine neue holen
+  const sub=!fresh&&old||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:PUSH_KEY});
   const j=sub.toJSON(), id=devId();
-  await putReminder({h:{mapValue:{fields:{[id]:strMap({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})}}}},['h.'+id]);
-  store.set('pushEp',store.get('code','')+' '+j.endpoint);
+  await putReminder({h:{mapValue:{fields:{[id]:strMap({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,s:new Date().toISOString()})}}}},['h.'+id]);
 }
 async function setPush(on){
   pushMsg='Einen Moment …'; showPush();
@@ -518,34 +520,43 @@ async function setPush(on){
       await putReminder({},['h.'+devId()]);
       const reg=await navigator.serviceWorker.getRegistration(), sub=reg&&await reg.pushManager.getSubscription();
       if(sub)await sub.unsubscribe();
-      store.set('push',false); store.set('pushEp','');
+      store.set('push',false);
     }
     pushMsg='';
   }catch(e){ pushMsg=pushErr(e) }
   showPush();
 }
-/* Beim Öffnen der App: Android kann die Push-Adresse erneuern, dann neu anmelden */
-async function checkPush(force){
-  if(!pushOk||!store.get('push',false))return;
+async function getReminders(code){
+  const r=await fire(code,{},[],'erinnerungen'); if(r.status===403)throw new Error('denied'); if(!r.ok&&r.status!==404)throw new Error('offline');
+  return r.ok?(await r.json()).fields||{}:{};
+}
+/* Bei jedem Öffnen: Ist die Push-Adresse noch da und gültig? Sonst neu anmelden */
+let checking=false;
+async function checkPush(f){
+  const code=store.get('code',''); if(!pushOk||checking||!code||!store.get('push',false))return;
+  checking=true;
   try{
     if(Notification.permission!=='granted')throw new Error('blocked');
     const reg=await navigator.serviceWorker.getRegistration(), sub=reg&&await reg.pushManager.getSubscription();
-    if(force||!sub||store.get('pushEp','')!==store.get('code','')+' '+sub.endpoint)await subscribe();
+    f=f||await getReminders(code);
+    const me=((f.h&&f.h.mapValue.fields)||{})[devId()], mf=me&&me.mapValue.fields, dead=!mf||!!mf.x;
+    if(!sub||dead||mf.endpoint.stringValue!==sub.endpoint)await subscribe(dead);
     pushMsg='';
   }catch(e){ pushMsg=pushErr(e) }
+  finally{ checking=false }
   showPush();
 }
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkPush()});
 async function loadPlan(){
   const code=store.get('code',''); pushMsg=''; lastRun=null; drawPlan(); showPush(); if(!code)return;
   try{
     await planQueue; // erst eigene Änderungen fertig speichern
-    const r=await fire(code,{},[],'erinnerungen'); if(r.status===403)throw new Error('denied'); if(!r.ok&&r.status!==404)throw new Error('offline');
-    const f=r.ok?(await r.json()).fields||{}:{};
+    const f=await getReminders(code);
     if(code!==store.get('code',''))return;
-    const pf=(f.p&&f.p.mapValue.fields)||{}, hf=(f.h&&f.h.mapValue.fields)||{};
+    const pf=(f.p&&f.p.mapValue.fields)||{};
     store.set('plan',Object.fromEntries(Object.entries(pf).map(([k,v])=>[k,v.stringValue]))); lastRun=f.l?+f.l.integerValue:0;
     drawPlan(); showPush();
-    if(store.get('push',false)&&!hf[devId()])checkPush(true);
+    checkPush(f);
   }catch(e){ pushMsg=pushErr(e); showPush() }
 }
 function savePlan(){
